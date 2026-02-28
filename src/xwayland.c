@@ -824,11 +824,9 @@ xwayland_unmanaged_create(struct xwayland_surface *xsurface, bool mapped)
 	}
 }
 
-static void
-handle_new_surface(struct wl_listener *listener, void *data)
+void
+xwayland_on_new_surface(struct xwayland_surface *xsurface)
 {
-	struct xwayland_surface *xsurface = data;
-
 	/*
 	 * We do not create 'views' for xwayland override_redirect surfaces,
 	 * but add them to server.unmanaged_surfaces so that we can render them
@@ -840,15 +838,8 @@ handle_new_surface(struct wl_listener *listener, void *data)
 	}
 }
 
-static void
-handle_server_ready(struct wl_listener *listener, void *data)
-{
-	/* Fire an Xwayland startup script if one (or many) can be found */
-	session_run_script("xinitrc");
-}
-
-static void
-handle_xwm_ready(struct wl_listener *listener, void *data)
+void
+xwayland_on_ready(void)
 {
 	xwayland_set_seat(server.xwayland, g_seat.wlr_seat);
 	xwayland_update_workarea();
@@ -864,6 +855,9 @@ handle_xwm_ready(struct wl_listener *listener, void *data)
 				image->hotspot_x, image->hotspot_y);
 		}
 	}
+
+	/* Fire an Xwayland startup script if one (or many) can be found */
+	session_run_script("xinitrc");
 }
 
 void
@@ -876,17 +870,6 @@ xwayland_server_init(struct wlr_compositor *compositor)
 		unsetenv("DISPLAY");
 		return;
 	}
-	server.xwayland_new_surface.notify = handle_new_surface;
-	wl_signal_add(&server.xwayland->events.new_surface,
-		&server.xwayland_new_surface);
-
-	server.xwayland_server_ready.notify = handle_server_ready;
-	wl_signal_add(&server.xwayland->server->events.ready,
-		&server.xwayland_server_ready);
-
-	server.xwayland_xwm_ready.notify = handle_xwm_ready;
-	wl_signal_add(&server.xwayland->events.ready,
-		&server.xwayland_xwm_ready);
 
 	if (setenv("DISPLAY", server.xwayland->display_name, true) < 0) {
 		wlr_log_errno(WLR_ERROR, "unable to set DISPLAY for xwayland");
@@ -904,10 +887,6 @@ xwayland_server_finish(void)
 	if (!xwayland) {
 		return;
 	}
-
-	wl_list_remove(&server.xwayland_new_surface.link);
-	wl_list_remove(&server.xwayland_server_ready.link);
-	wl_list_remove(&server.xwayland_xwm_ready.link);
 
 	/*
 	 * Reset server.xwayland to NULL first to prevent callbacks (like
