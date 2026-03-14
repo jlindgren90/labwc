@@ -356,22 +356,15 @@ xwayland_surface_on_request_fullscreen(struct xwayland_surface *xsurface)
 }
 
 void
-xwayland_surface_on_set_title(struct xwayland_surface *xsurface)
+xwayland_surface_on_set_title(struct xwayland_surface *xsurface, const char *title)
 {
-	view_set_title(xsurface->view_id, xsurface->title);
+	view_set_title(xsurface->view_id, title);
 }
 
 void
-xwayland_surface_on_set_class(struct xwayland_surface *xsurface)
+xwayland_surface_on_set_app_id(struct xwayland_surface *xsurface, const char *app_id)
 {
-	/*
-	 * Use the WM_CLASS 'class' (2nd string) for the app_id. (Note
-	 * that this is often capitalized, which must be accounted for
-	 * in icon lookups.) We used to use the 'instance' (1st string)
-	 * but this caused missing icons with Firefox, which has an
-	 * instance of 'Navigator' for historical reasons.
-	 */
-	view_set_app_id(xsurface->view_id, xsurface->class);
+	view_set_app_id(xsurface->view_id, app_id);
 }
 
 void
@@ -399,15 +392,8 @@ xwayland_surface_on_set_override_redirect(struct xwayland_surface *xsurface)
 	} else {
 		assert(!xsurface->view_id);
 		xsurface->view_id = view_add(NULL, xsurface);
-		/*
-		 * If a surface is already associated, then we've
-		 * missed the various initial set_* events.
-		 */
-		if (xsurface->surface) {
-			xwayland_surface_on_set_title(xsurface);
-			xwayland_surface_on_set_class(xsurface);
-			xwayland_surface_on_set_icon(xsurface);
-		}
+		// Re-read properties after unmanaged surface becomes managed
+		xwayland_surface_read_properties(xsurface);
 	}
 
 	if (xsurface->surface && xsurface->surface->mapped) {
